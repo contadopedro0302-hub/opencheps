@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/Sethdsai/opencheps/actions/workflows/android.yml/badge.svg)
 
-A screen-watching chess hint app for Android. It mirrors your screen with `MediaProjection`, finds the chess board in whatever app you're using, asks Stockfish 18 what to play, and draws arrows on top.
+A screen-watchingg chess hint app for Android. It mirrors your screen with `MediaProjection`, finds the chess board in whatever app you're using, asks Stockfish 18 what to play, and draws arrows on top.
 
 It's a personal project, not a polished commercial product. It works, it has rough edges, and I've documented both honestly below.
 
