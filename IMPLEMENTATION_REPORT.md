@@ -29,12 +29,14 @@ brightness and theme.
   Stockfish binaries, built both debug APKs, and uploaded them. Subsequent changes
   were documentation-only:
   [CI run](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352).
+- Repository policy marked automatic `pull_request` runs as `action_required`; the
+  same workflow was explicitly dispatched and completed successfully.
 - APKs: [arm64-v8a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17022244831)
   and [armeabi-v7a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17021938393).
   Both artifacts were downloaded and their APK ZIP containers validated locally.
 - Pull request remains open for review and was not merged:
   [#1](https://github.com/contadopedro0302-hub/opencheps/pull/1).
-- Work session: 2026-12-16, approximately 16:18–16:33 UTC (about 15 minutes).
+- Work session: 2026-12-16, approximately 16:18–16:32 UTC (about 14 minutes).
 
 ## Bugs found and fixed
 
