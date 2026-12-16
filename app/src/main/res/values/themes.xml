@@ -1,7 +1,10 @@
 <resources>
     <style name="Theme.OpenCheps" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#1B5E20</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:windowBackground">#FF0D1F12</item>
+        <item name="colorPrimary">#60E8BD</item>
+        <item name="colorOnPrimary">#071511</item>
+        <item name="colorSecondary">#F4BB68</item>
+        <item name="colorOnSecondary">#241806</item>
+        <item name="android:colorAccent">#60E8BD</item>
+        <item name="android:windowBackground">#FF091216</item>
     </style>
 </resources>

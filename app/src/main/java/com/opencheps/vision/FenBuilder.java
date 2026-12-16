@@ -11,6 +11,8 @@ public class FenBuilder {
     }
 
     public static String build(char[][] grid, Side bootstrapSide, Side stm) {
+        if (grid == null || bootstrapSide == null || stm == null) return null;
+        if (!validate(grid).ok) return null;
         char[][] g = bootstrapSide == Side.BLACK ? flip(grid) : grid;
 
         Validation v = validate(g);
@@ -32,11 +34,18 @@ public class FenBuilder {
     }
 
     public static Validation validate(char[][] g) {
+        if (g == null || g.length != 8) return new Validation(false, "board must have 8 ranks");
         int wK = 0, bK = 0, wP = 0, bP = 0;
         int wN = 0, bN = 0, wB = 0, bB = 0, wR = 0, bR = 0, wQ = 0, bQ = 0;
         for (int r = 0; r < 8; r++) {
+            if (g[r] == null || g[r].length != 8) {
+                return new Validation(false, "each rank must have 8 squares");
+            }
             for (int f = 0; f < 8; f++) {
                 char c = g[r][f];
+                if (c != '.' && c != 0 && "KkPpNnBbRrQq".indexOf(c) < 0) {
+                    return new Validation(false, "invalid piece: " + c);
+                }
                 if (c == 'K') wK++; else if (c == 'k') bK++;
                 else if (c == 'P') { wP++; if (r == 0 || r == 7) return new Validation(false, "P on back rank"); }
                 else if (c == 'p') { bP++; if (r == 0 || r == 7) return new Validation(false, "p on back rank"); }

@@ -24,8 +24,6 @@ public class PieceClassifier {
     private SquareSampler.Sample[] previousFrame;
     private char[] previousLabels;
     private char[] labels;
-    private float emptyEdgeMax;
-    private float occupiedEdgeMin;
     private float pieceColorThreshold;
     private float frameChangeThreshold;
     private float whitePieceLumAvg;
@@ -42,21 +40,17 @@ public class PieceClassifier {
         if (samples == null) return false;
 
         float maxEmptyEdge = 0;
-        int emptyCount = 0;
         for (int r = 2; r <= 5; r++) for (int f = 0; f < 8; f++) {
             float e = samples[r * 8 + f].edgeEnergy;
             if (e > maxEmptyEdge) maxEmptyEdge = e;
-            emptyCount++;
         }
 
         float minOccupiedEdge = Float.MAX_VALUE;
-        int occCount = 0;
         for (int r = 0; r < 8; r++) {
             if (r >= 2 && r <= 5) continue;
             for (int f = 0; f < 8; f++) {
                 float e = samples[r * 8 + f].edgeEnergy;
                 if (e < minOccupiedEdge) minOccupiedEdge = e;
-                occCount++;
             }
         }
 
@@ -66,8 +60,6 @@ public class PieceClassifier {
             return false;
         }
 
-        emptyEdgeMax = maxEmptyEdge;
-        occupiedEdgeMin = minOccupiedEdge;
         pieceColorThreshold = (maxEmptyEdge + minOccupiedEdge) * 0.5f;
 
         float topLumSum = 0, botLumSum = 0;
@@ -168,12 +160,16 @@ public class PieceClassifier {
     private SquareSampler.Sample[] sampleAll(Bitmap bmp, BoardDetector.Board board) {
         if (board.square < 8) return null;
         int rad = Math.max(4, (int) (board.square * 0.32f));
+        int width = bmp.getWidth();
+        int height = bmp.getHeight();
+        int[] pixels = new int[width * height];
+        bmp.getPixels(pixels, 0, width, 0, 0, width, height);
         SquareSampler.Sample[] samples = new SquareSampler.Sample[64];
         for (int r = 0; r < 8; r++) {
             for (int f = 0; f < 8; f++) {
                 int cx = Math.round(board.left + (f + 0.5f) * board.square);
                 int cy = Math.round(board.top  + (r + 0.5f) * board.square);
-                samples[r * 8 + f] = SquareSampler.sample(bmp, cx, cy, rad);
+                samples[r * 8 + f] = SquareSampler.sample(pixels, width, height, cx, cy, rad);
             }
         }
         return samples;

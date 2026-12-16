@@ -95,6 +95,13 @@ public class BoardDetector {
         return new Board(left, top, side, refined.score);
     }
 
+    public static Board locateManual(Bitmap src, ManualBoardRegion region) {
+        if (src == null || region == null) return null;
+        ManualBoardRegion.PixelRegion bounds = region.inImage(src.getWidth(), src.getHeight());
+        if (bounds == null) return null;
+        return new Board(bounds.left, bounds.top, bounds.side, 1.0);
+    }
+
     private static Candidate refine(long[] ii, int Wp, int W, int H, Candidate c) {
         Candidate best = c;
         int cell = c.cell;
