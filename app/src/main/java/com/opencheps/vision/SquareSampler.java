@@ -22,6 +22,12 @@ public class SquareSampler {
 
     public static Sample sample(Bitmap bmp, int cx, int cy, int rad) {
         int W = bmp.getWidth(), H = bmp.getHeight();
+        int[] pixels = new int[W * H];
+        bmp.getPixels(pixels, 0, W, 0, 0, W, H);
+        return sample(pixels, W, H, cx, cy, rad);
+    }
+
+    public static Sample sample(int[] pixels, int W, int H, int cx, int cy, int rad) {
         int x0 = Math.max(0, cx - rad);
         int y0 = Math.max(0, cy - rad);
         int x1 = Math.min(W, cx + rad);
@@ -31,9 +37,6 @@ public class SquareSampler {
             return new Sample(new float[N * N], 0.5f, 0.5f, 0.5f, 0.5f, 0f);
         }
 
-        int[] px = new int[w * h];
-        bmp.getPixels(px, 0, w, x0, y0, w, h);
-
         float[] lumGrid = new float[N * N];
         float sR = 0, sG = 0, sB = 0;
         int count = N * N;
@@ -42,7 +45,7 @@ public class SquareSampler {
             int rowBase = sy * w;
             for (int x = 0; x < N; x++) {
                 int sx = (x * w) / N;
-                int p = px[rowBase + sx];
+                int p = pixels[(y0 + sy) * W + x0 + sx];
                 float rf = ((p >> 16) & 0xFF) / 255f;
                 float gf = ((p >> 8)  & 0xFF) / 255f;
                 float bf = ( p        & 0xFF) / 255f;
@@ -52,6 +55,8 @@ public class SquareSampler {
         }
         float mR = sR / count, mG = sG / count, mB = sB / count;
         float meanLum = 0.299f * mR + 0.587f * mG + 0.114f * mB;
+
+        lumGrid = normalizeShape(lumGrid);
 
         float edge = 0;
         for (int y = 1; y < N - 1; y++) {
@@ -75,5 +80,26 @@ public class SquareSampler {
             s += d * d;
         }
         return s;
+    }
+
+    public static float[] normalizeShape(float[] luminance) {
+        if (luminance == null || luminance.length == 0) {
+            throw new IllegalArgumentException("Luminance samples are required");
+        }
+        float mean = 0f;
+        for (float value : luminance) mean += value;
+        mean /= luminance.length;
+        float variance = 0f;
+        for (float value : luminance) {
+            float delta = value - mean;
+            variance += delta * delta;
+        }
+        float normalizer = Math.max((float) Math.sqrt(variance / luminance.length), 0.035f);
+        float[] normalized = new float[luminance.length];
+        for (int i = 0; i < luminance.length; i++) {
+            normalized[i] = Math.max(-2.5f,
+                    Math.min(2.5f, (luminance[i] - mean) / normalizer));
+        }
+        return normalized;
     }
 }

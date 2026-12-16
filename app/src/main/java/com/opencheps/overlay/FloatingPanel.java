@@ -25,8 +25,12 @@ public class FloatingPanel {
     private View root;
     private WindowManager.LayoutParams lp;
     private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv;
+    private TextView boardModeTv;
     private ImageButton toggleBtn;
+    private View details;
     private boolean paused = false;
+    private boolean expanded = true;
+    private String boardMode = "auto";
     private Side userSide = Side.WHITE;
 
     public interface Listener {
@@ -34,6 +38,8 @@ public class FloatingPanel {
         void onStop();
         void onRecalibrate();
         void onSideChange(Side newSide);
+        void onBoardModeChange(String mode);
+        void onSelectBoard();
     }
     private Listener listener;
 
@@ -55,6 +61,10 @@ public class FloatingPanel {
         toggleBtn   = root.findViewById(R.id.panelToggle);
         ImageButton stopBtn  = root.findViewById(R.id.panelStop);
         ImageButton recalBtn = root.findViewById(R.id.panelRecal);
+        ImageButton expandBtn = root.findViewById(R.id.panelExpand);
+        TextView selectBoardBtn = root.findViewById(R.id.panelSelectBoard);
+        boardModeTv = root.findViewById(R.id.panelBoardMode);
+        details = root.findViewById(R.id.panelDetails);
 
         toggleBtn.setOnClickListener(v -> {
             paused = !paused;
@@ -68,6 +78,21 @@ public class FloatingPanel {
         });
         recalBtn.setOnClickListener(v -> {
             if (listener != null) listener.onRecalibrate();
+        });
+        expandBtn.setOnClickListener(v -> {
+            expanded = !expanded;
+            details.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            expandBtn.setImageResource(expanded
+                    ? android.R.drawable.arrow_up_float
+                    : android.R.drawable.arrow_down_float);
+        });
+        boardModeTv.setOnClickListener(v -> {
+            boardMode = "auto".equals(boardMode) ? "manual" : "auto";
+            renderBoardMode();
+            if (listener != null) listener.onBoardModeChange(boardMode);
+        });
+        selectBoardBtn.setOnClickListener(v -> {
+            if (listener != null) listener.onSelectBoard();
         });
         sideWhiteTv.setOnClickListener(v -> chooseSide(Side.WHITE));
         sideBlackTv.setOnClickListener(v -> chooseSide(Side.BLACK));
@@ -102,6 +127,12 @@ public class FloatingPanel {
                             dragging = true;
                             lp.x = sx + (int) (e.getRawX() - dx);
                             lp.y = sy + (int) (e.getRawY() - dy);
+                            android.util.DisplayMetrics metrics =
+                                    ctx.getResources().getDisplayMetrics();
+                            lp.x = Math.max(0, Math.min(lp.x,
+                                    Math.max(0, metrics.widthPixels - root.getWidth())));
+                            lp.y = Math.max(0, Math.min(lp.y,
+                                    Math.max(0, metrics.heightPixels - root.getHeight())));
                             try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
                             return true;
                         }
@@ -124,6 +155,7 @@ public class FloatingPanel {
             return;
         }
         renderSideToggle();
+        renderBoardMode();
     }
 
     private void chooseSide(Side s) {
@@ -155,13 +187,25 @@ public class FloatingPanel {
         renderSideToggle();
     }
 
+    public void setBoardMode(String mode) {
+        boardMode = "manual".equals(mode) ? "manual" : "auto";
+        renderBoardMode();
+    }
+
+    private void renderBoardMode() {
+        if (boardModeTv == null) return;
+        boardModeTv.setText("manual".equals(boardMode) ? "✋  MANUAL" : "✦  AUTO");
+        boardModeTv.setBackgroundResource("manual".equals(boardMode)
+                ? R.drawable.mode_manual : R.drawable.mode_auto);
+    }
+
     public void placeBottomLeft(int screenWidth, int screenHeight) {
         if (root == null || lp == null) return;
         root.post(() -> {
             int h = root.getHeight();
             if (h <= 0) h = 180;
             lp.x = 16;
-            lp.y = Math.max(40, screenHeight - h - 200);
+            lp.y = Math.max(40, Math.min(screenHeight - h - 24, screenHeight - h - 200));
             try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
         });
     }

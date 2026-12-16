@@ -7,6 +7,13 @@ board detector, classifier, FEN builder, and Stockfish architecture. The reposit
 now includes fixes for stale recommendations, uncertain resynchronization, and
 blocked UCI reads.
 
+The app also has a refreshed graphite/teal interface, a draggable collapsible live
+panel, and automatic/manual board selection. Manual mode provides an interactive
+screen overlay for dragging a square around the board, saves the normalized region,
+and reuses it at later launches. The classifier now reads the frame pixels once per
+board and compares contrast-normalized shape samples to reduce sensitivity to square
+brightness and theme.
+
 ## Bugs found and fixed
 
 1. **Stale arrow after unclear position**

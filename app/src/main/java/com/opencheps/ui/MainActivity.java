@@ -31,6 +31,8 @@ public class MainActivity extends AppCompatActivity {
     private SeekBar thinkBar, multiPvBar;
     private RadioGroup sideGroup;
     private RadioButton sideWhite, sideBlack;
+    private RadioGroup boardModeGroup;
+    private RadioButton modeAuto, modeManual;
     private MediaProjectionManager mpm;
 
     private final ActivityResultLauncher<Intent> projectionLauncher =
@@ -69,19 +71,25 @@ public class MainActivity extends AppCompatActivity {
         sideGroup  = findViewById(R.id.sideGroup);
         sideWhite  = findViewById(R.id.sideWhite);
         sideBlack  = findViewById(R.id.sideBlack);
+        boardModeGroup = findViewById(R.id.boardModeGroup);
+        modeAuto = findViewById(R.id.modeAuto);
+        modeManual = findViewById(R.id.modeManual);
 
         SharedPreferences sp = Prefs.get(this);
         int think = sp.getInt(Prefs.KEY_THINK_MS, 1500);
         int pv    = sp.getInt(Prefs.KEY_MULTIPV, 3);
         String side = sp.getString(Prefs.KEY_USER_SIDE, "w");
+        String boardMode = Prefs.boardMode(this);
 
         thinkBar.setMax(3000);
         thinkBar.setProgress(think);
         multiPvBar.setMax(2);
         multiPvBar.setProgress(pv - 1);
         thinkTv.setText(thinkLabelText(think));
-        multiPvTv.setText("Arrows to show: " + pv);
+        multiPvTv.setText("Candidate arrows: " + pv);
         if ("b".equals(side)) sideBlack.setChecked(true); else sideWhite.setChecked(true);
+        if (Prefs.BOARD_MODE_MANUAL.equals(boardMode)) modeManual.setChecked(true);
+        else modeAuto.setChecked(true);
 
         thinkBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean u) {
@@ -95,7 +103,7 @@ public class MainActivity extends AppCompatActivity {
         multiPvBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean u) {
                 int n = v + 1;
-                multiPvTv.setText("Arrows to show: " + n);
+                multiPvTv.setText("Candidate arrows: " + n);
                 sp.edit().putInt(Prefs.KEY_MULTIPV, n).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar b) {}
@@ -103,6 +111,10 @@ public class MainActivity extends AppCompatActivity {
         });
         sideGroup.setOnCheckedChangeListener((g, id) -> {
             Prefs.setUserSide(this, id == R.id.sideBlack ? "b" : "w");
+        });
+        boardModeGroup.setOnCheckedChangeListener((g, id) -> {
+            Prefs.setBoardMode(this, id == R.id.modeManual
+                    ? Prefs.BOARD_MODE_MANUAL : Prefs.BOARD_MODE_AUTO);
         });
 
         btnOverlay.setOnClickListener(v -> requestOverlay());
@@ -134,6 +146,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (Prefs.BOARD_MODE_MANUAL.equals(Prefs.boardMode(this))) modeManual.setChecked(true);
+        else modeAuto.setChecked(true);
+        if ("b".equals(Prefs.userSide(this))) sideBlack.setChecked(true);
+        else sideWhite.setChecked(true);
         boolean overlay = Settings.canDrawOverlays(this);
         btnOverlay.setEnabled(!overlay);
         btnOverlay.setText(overlay

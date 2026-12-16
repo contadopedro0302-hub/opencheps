@@ -22,6 +22,8 @@ public class OverlayService extends Service {
     private WindowManager wm;
     private ArrowOverlayView arrows;
     private FloatingPanel panel;
+    private BoardSelectionView selectionView;
+    private BoardSelectionView.Listener selectionListener;
 
     @Nullable @Override public IBinder onBind(Intent i) { return null; }
 
@@ -54,6 +56,7 @@ public class OverlayService extends Service {
     }
 
     @Override public void onDestroy() {
+        removeBoardSelection();
         try { if (arrows != null) wm.removeView(arrows); } catch (Exception ignored) {}
         if (panel != null) panel.detach();
         instance = null;
@@ -84,5 +87,57 @@ public class OverlayService extends Service {
 
     public static void clearAll() {
         if (instance != null) instance.arrows.clearAll();
+    }
+
+    public static void beginBoardSelection(BoardSelectionView.Listener listener) {
+        if (instance != null) instance.showBoardSelection(listener);
+    }
+
+    private void showBoardSelection(BoardSelectionView.Listener listener) {
+        if (selectionView != null) removeBoardSelection();
+        selectionListener = listener;
+        selectionView = new BoardSelectionView(this);
+        selectionView.setListener(new BoardSelectionView.Listener() {
+            @Override public void onSelected(Rect bounds) {
+                BoardSelectionView.Listener callback = selectionListener;
+                removeBoardSelection();
+                if (callback != null) callback.onSelected(bounds);
+            }
+
+            @Override public void onCancelled() {
+                BoardSelectionView.Listener callback = selectionListener;
+                removeBoardSelection();
+                if (callback != null) callback.onCancelled();
+            }
+        });
+
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        try {
+            wm.addView(selectionView, lp);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Unable to show board selection overlay", e);
+            removeBoardSelection();
+            if (listener != null) listener.onCancelled();
+        }
+    }
+
+    private void removeBoardSelection() {
+        if (selectionView != null) {
+            try { wm.removeView(selectionView); }
+            catch (RuntimeException e) { Log.w(TAG, "Unable to remove selection overlay", e); }
+            selectionView = null;
+        }
+        selectionListener = null;
     }
 }

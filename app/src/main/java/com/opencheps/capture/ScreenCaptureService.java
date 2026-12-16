@@ -30,6 +30,7 @@ import androidx.core.app.NotificationCompat;
 import com.opencheps.R;
 import com.opencheps.engine.StockfishEngine;
 import com.opencheps.overlay.ArrowOverlayView;
+import com.opencheps.overlay.BoardSelectionView;
 import com.opencheps.overlay.FloatingPanel;
 import com.opencheps.overlay.OverlayService;
 import com.opencheps.util.Prefs;
@@ -37,6 +38,7 @@ import com.opencheps.util.Side;
 import com.opencheps.vision.BoardDetector;
 import com.opencheps.vision.FenBuilder;
 import com.opencheps.vision.MoveAnalyzer;
+import com.opencheps.vision.ManualBoardRegion;
 import com.opencheps.vision.PieceClassifier;
 import com.opencheps.vision.PositionTurnTracker;
 
@@ -80,6 +82,7 @@ public class ScreenCaptureService extends Service {
     private volatile boolean paused = false;
 
     private Side userSide = Side.WHITE;
+    private volatile String boardMode = Prefs.BOARD_MODE_AUTO;
 
     private char[][] confirmedGrid;
     private char[][] candidateGrid;
@@ -113,6 +116,7 @@ public class ScreenCaptureService extends Service {
         String sideStr = intent.getStringExtra(EXTRA_USER_SIDE);
         if (sideStr == null) sideStr = Prefs.userSide(this);
         userSide = "b".equals(sideStr) ? Side.BLACK : Side.WHITE;
+        boardMode = Prefs.boardMode(this);
 
         MediaProjectionManager mpm =
                 (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
@@ -157,6 +161,7 @@ public class ScreenCaptureService extends Service {
             if (p != null) {
                 p.placeBottomLeft(screenW, screenH);
                 p.setUserSide(userSide);
+                p.setBoardMode(boardMode);
                 p.setListener(new FloatingPanel.Listener() {
                     @Override public void onPauseToggle(boolean isPaused) {
                         paused = isPaused;
@@ -201,9 +206,76 @@ public class ScreenCaptureService extends Service {
                             }
                         });
                     }
+
+                    @Override public void onBoardModeChange(String mode) {
+                        if (worker == null) return;
+                        worker.post(() -> {
+                            boardMode = mode;
+                            Prefs.setBoardMode(getApplicationContext(), mode);
+                            classifier.reset();
+                            resetGameState();
+                            OverlayService.clearAll();
+                            if (Prefs.BOARD_MODE_MANUAL.equals(mode)) {
+                                panelStatus(Prefs.hasManualBoardRegion(getApplicationContext())
+                                        ? "Manual region selected · recalibrate"
+                                        : "Select the board area");
+                                if (!Prefs.hasManualBoardRegion(getApplicationContext())) {
+                                    new Handler(getMainLooper()).post(
+                                            ScreenCaptureService.this::requestBoardSelection);
+                                }
+                            } else {
+                                panelStatus("Auto detection · show starting position");
+                            }
+                        });
+                    }
+
+                    @Override public void onSelectBoard() {
+                        requestBoardSelection();
+                    }
                 });
+                if (Prefs.BOARD_MODE_MANUAL.equals(boardMode)
+                        && !Prefs.hasManualBoardRegion(getApplicationContext())) {
+                    new Handler(getMainLooper()).postDelayed(
+                            ScreenCaptureService.this::requestBoardSelection, 250);
+                }
             }
         }, 400);
+    }
+
+    private void requestBoardSelection() {
+        if (!Prefs.BOARD_MODE_MANUAL.equals(boardMode)) {
+            boardMode = Prefs.BOARD_MODE_MANUAL;
+            Prefs.setBoardMode(getApplicationContext(), boardMode);
+            FloatingPanel currentPanel = OverlayService.panel();
+            if (currentPanel != null) currentPanel.setBoardMode(boardMode);
+        }
+        panelStatus("Drag a square around the chessboard");
+        OverlayService.beginBoardSelection(new BoardSelectionView.Listener() {
+            @Override public void onSelected(Rect bounds) {
+                if (worker != null) worker.post(() -> applyManualBoardRegion(bounds));
+            }
+
+            @Override public void onCancelled() {
+                if (worker != null) worker.post(() -> panelStatus(
+                        Prefs.hasManualBoardRegion(getApplicationContext())
+                                ? "Using saved board area" : "Board area not selected"));
+            }
+        });
+    }
+
+    private void applyManualBoardRegion(Rect screenBounds) {
+        ManualBoardRegion region = ManualBoardRegion.fromScreenDrag(screenBounds.left,
+                screenBounds.top, screenBounds.right, screenBounds.bottom, screenW, screenH);
+        if (region == null) {
+            panelStatus("Selection too small · select the full board");
+            return;
+        }
+        Prefs.setManualBoardRegion(getApplicationContext(),
+                region.left, region.top, region.width, region.height);
+        classifier.reset();
+        resetGameState();
+        OverlayService.clearAll();
+        panelStatus("Board area locked · show starting position");
     }
 
     private void resetGameState() {
@@ -248,7 +320,18 @@ public class ScreenCaptureService extends Service {
             img.close();
             img = null;
 
-            BoardDetector.Board board = BoardDetector.locate(bmp);
+            if (Prefs.BOARD_MODE_MANUAL.equals(boardMode)
+                    && !Prefs.hasManualBoardRegion(getApplicationContext())) {
+                lostBoardCount = 0;
+                markPositionUnclear();
+                OverlayService.clearAll();
+                panelStatus("Select the board area in the floating panel");
+                return;
+            }
+            BoardDetector.Board board = Prefs.BOARD_MODE_MANUAL.equals(boardMode)
+                    ? BoardDetector.locateManual(bmp,
+                            Prefs.manualBoardRegion(getApplicationContext()))
+                    : BoardDetector.locate(bmp);
 
             if (board == null) {
                 lostBoardCount++;

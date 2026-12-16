@@ -22,9 +22,13 @@ Captured frames are processed in memory; the app does not save screenshot files.
 8. Stockfish 18 runs as a child process of the app. I ask for the top 3 candidate moves with a configurable think time (default 1500 ms — strong play, ≈3000 elo). When it answers, I un-flip the coordinates (if you're playing Black) and draw up to three colored arrows: green for the best move, amber for #2, blue for #3, with the UCI coordinate move labeled at the midpoint. The eval (centipawn or mate-in-N) goes on the floating panel.
 9. The floating panel has its own White/Black pill toggle and a manual recalibration button.
 
+The board finder can run in **Auto detect** mode or **Select board area** mode. In manual mode, the floating panel opens a touch overlay: drag around the complete board, confirm the highlighted 8×8 square, or cancel. The selected normalized region is saved on-device and reused next session. Changing modes or choosing a new region resets piece calibration; show the starting position again before play. The floating panel can also collapse to a compact dock and stays draggable within the screen.
+
 ---
 
-## Validation status
+## Visual refresh and validation status
+
+The main screen and live panel use a dark graphite/teal visual theme with compact status, analysis settings, board-mode controls, and a collapsible movable overlay.
 
 The JVM test suite covers turn synchronization, ambiguous moves, FEN validation, and bounded UCI output reads. It does **not** contain reference screenshots or exercise Android `MediaProjection`, overlay permissions, native execution, or on-device image recognition. The prior README contained synthetic-image measurements, but those images and their test harness are not present in this checkout, so those numbers are not reproducible evidence for this version.
 
@@ -32,7 +36,8 @@ To add repeatable vision validation, check in labeled screenshots for: starting 
 
 | Area | Implemented | Automated validation | Physical-device validation |
 |---|---|---|---|
-| Board detection and piece classification | Yes, heuristic | No image fixtures in repository | Not performed |
+| Board detection | Yes, automatic or manually selected square region | Manual region geometry tests; no image fixtures in repository | Not performed |
+| Piece classification | Yes, heuristic with contrast-normalized grayscale shape templates and bulk pixel reads | FEN/turn logic tests; no labeled image fixtures | Not performed |
 | Position/turn synchronization | Yes, including unknown-turn recovery | JVM unit tests | Not performed |
 | Stockfish UCI and timeout handling | Yes, process-backed UCI reader | Bounded-reader unit tests; no Android binary run | Not performed |
 | Screen capture and overlay | Yes, Android services and permissions | Not covered by JVM tests | Not performed |
@@ -150,6 +155,7 @@ app/src/main/
 │   ├── engine/UciOutputReader.java       # Bounded asynchronous UCI stdout reader
 │   ├── overlay/
 │   │   ├── ArrowOverlayView.java         # Draws arrows + board frame
+│   │   ├── BoardSelectionView.java       # Touch overlay for manual board selection
 │   │   ├── FloatingPanel.java            # The draggable status panel
 │   │   └── OverlayService.java           # Hosts both overlay windows
 │   ├── ui/MainActivity.java              # Permission UI + settings sliders
@@ -158,6 +164,7 @@ app/src/main/
 │   │   └── Side.java
 │   └── vision/
 │       ├── BoardDetector.java            # Integral-image grid search
+│       ├── ManualBoardRegion.java        # Persisted normalized board geometry
 │       ├── FenBuilder.java               # 8x8 char grid → FEN
 │       ├── MoveAnalyzer.java             # Detects piece moves between frames
 │       ├── PieceClassifier.java          # Bootstrap + nearest-template
