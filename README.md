@@ -142,6 +142,11 @@ The CI workflow downloads the official Stockfish 18 Android binaries, verifies t
 
 CI uploads separate arm64-v8a and armeabi-v7a debug APK artifacts only after unit tests and the build succeed. Use the latest successful [Android CI run](https://github.com/contadopedro0302-hub/opencheps/actions/workflows/android.yml) to download them.
 
+Artifacts for the current visual-refresh commit:
+
+- [arm64-v8a debug APK](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021612861)
+- [armeabi-v7a debug APK](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021642765)
+
 ---
 
 ## File layout

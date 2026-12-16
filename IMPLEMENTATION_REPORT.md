@@ -14,6 +14,27 @@ and reuses it at later launches. The classifier now reads the frame pixels once 
 board and compares contrast-normalized shape samples to reduce sensitivity to square
 brightness and theme.
 
+## Visual refresh delivery
+
+- Refreshed the main screen and floating panel with a graphite/teal design, draggable
+  positioning, compact collapse mode, clearer analysis controls, and Auto/Manual
+  board selection.
+- Manual mode opens a touch overlay with an 8×8 guide; the chosen square is stored in
+  normalized screen coordinates and reused until changed. Changing selection or mode
+  clears recommendations and resets calibration.
+- Piece sampling now reads the captured frame pixels in one bulk operation and uses
+  contrast-normalized grayscale shape features. This improves efficiency and
+  brightness tolerance, but does not replace a trained recognition model.
+- The latest GitHub Actions run for commit `9e8bbe6` passed all 18 unit tests, verified
+  both Stockfish binaries, built both debug APKs, and uploaded them:
+  [CI run](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371).
+- APKs: [arm64-v8a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021612861)
+  and [armeabi-v7a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021642765).
+  Both artifacts were downloaded and their APK ZIP containers validated locally.
+- Pull request remains open for review and was not merged:
+  [#1](https://github.com/contadopedro0302-hub/opencheps/pull/1).
+- Work session: 2026-12-16, approximately 16:18–16:29 UTC (about 11 minutes).
+
 ## Bugs found and fixed
 
 1. **Stale arrow after unclear position**
@@ -43,15 +64,26 @@ brightness and theme.
 - `app/src/main/java/com/opencheps/capture/ScreenCaptureService.java`
 - `app/src/main/java/com/opencheps/engine/StockfishEngine.java`
 - `app/src/main/java/com/opencheps/engine/UciOutputReader.java`
+- `app/src/main/java/com/opencheps/overlay/BoardSelectionView.java`
 - `app/src/main/java/com/opencheps/overlay/FloatingPanel.java`
+- `app/src/main/java/com/opencheps/overlay/OverlayService.java`
+- `app/src/main/java/com/opencheps/ui/MainActivity.java`
+- `app/src/main/java/com/opencheps/util/Prefs.java`
+- `app/src/main/java/com/opencheps/vision/BoardDetector.java`
 - `app/src/main/java/com/opencheps/vision/FenBuilder.java`
+- `app/src/main/java/com/opencheps/vision/ManualBoardRegion.java`
 - `app/src/main/java/com/opencheps/vision/PieceClassifier.java`
 - `app/src/main/java/com/opencheps/vision/PositionTurnTracker.java`
 - `app/src/main/java/com/opencheps/vision/SquareSampler.java`
+- `app/src/test/java/com/opencheps/vision/ManualBoardRegionTest.java`
+- `app/src/test/java/com/opencheps/vision/SquareSamplerTest.java`
 - `app/src/main/AndroidManifest.xml`
 - `app/build.gradle`
 - `.github/workflows/android.yml`
 - `gradlew` and `gradle/wrapper/*`
+- `app/src/main/res/layout/activity_main.xml`
+- `app/src/main/res/layout/floating_panel.xml`
+- `app/src/main/res/drawable/*` and `app/src/main/res/values/*`
 - `README.md`
 
 ## Automated tests
@@ -67,22 +99,27 @@ JUnit 4 tests cover:
 - malformed ranks and unknown pieces
 - quiet and ambiguous move classification
 - UCI reader success, timeout, end-of-stream, and communication failure
+- normalized manual board selection geometry and bounds checks
+- stability of normalized board-square features under brightness changes
 
-Local JVM result: 13 tests passed.
+The original stabilization suite had 13 tests. The refreshed branch now passes all
+18 tests locally via JUnit 4.13.2 and in the Gradle-based GitHub Actions run. The local
+Gradle invocation could not resolve the Android Gradle Plugin from the configured
+Maven repositories, so the complete Android build validation was performed in CI.
 
-The final GitHub Actions run passed unit tests, Stockfish digest verification,
-two debug APK builds, APK inventory checks, and artifact uploads:
+The initial stabilization CI run passed the same checks. The latest visual-refresh
+run and its artifacts are linked in the section above:
 
-- https://github.com/contadopedro0302-hub/opencheps/actions/runs/49824083106
+- https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371
 
 ## APK files
 
 Artifacts from the final successful run:
 
 - arm64-v8a:
-  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49824083106/artifacts/17011208843
+  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021612861
 - armeabi-v7a:
-  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49824083106/artifacts/17011373748
+  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021642765
 
 The downloaded APK sizes are approximately 82 MB each. Both package an executable
 ELF Stockfish binary for their target ABI. The embedded engines match the
