@@ -126,13 +126,13 @@ The Stockfish download is cached between CI runs and SHA-256 verified before pac
 
 ## Building locally
 
-Requirements: Android Studio with JDK 17, Android SDK 34, and Gradle 8.7. The repository currently does not include a Gradle wrapper. The CI workflow creates one for its run.
+Requirements: Android Studio with JDK 17, Android SDK 34, and the Gradle 8.7 wrapper included in this repository.
 
 The CI workflow downloads the official Stockfish 18 Android binaries, verifies their SHA-256 digests, then installs them into the ABI-specific `jniLibs` directories. For a local build, obtain a compatible Stockfish Android binary for each target ABI and place it at `app/src/main/jniLibs/<abi>/libstockfish.so`. Then run:
 
 ```sh
-gradle :app:testDebugUnitTest
-gradle :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
 CI uploads separate arm64-v8a and armeabi-v7a debug APK artifacts only after unit tests and the build succeed. Use the latest successful [Android CI run](https://github.com/contadopedro0302-hub/opencheps/actions/workflows/android.yml) to download them.
