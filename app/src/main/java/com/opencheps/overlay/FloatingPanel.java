@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.util.Log;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
@@ -16,6 +17,8 @@ import com.opencheps.R;
 import com.opencheps.util.Side;
 
 public class FloatingPanel {
+
+    private static final String TAG = "OC/Panel";
 
     private final Context ctx;
     private final WindowManager wm;
@@ -25,7 +28,6 @@ public class FloatingPanel {
     private ImageButton toggleBtn;
     private boolean paused = false;
     private Side userSide = Side.WHITE;
-    private int screenW, screenH;
 
     public interface Listener {
         void onPauseToggle(boolean paused);
@@ -113,7 +115,14 @@ public class FloatingPanel {
             }
         });
 
-        try { wm.addView(root, lp); } catch (Exception ignored) {}
+        try {
+            wm.addView(root, lp);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Unable to attach floating panel; check overlay permission", e);
+            root = null;
+            lp = null;
+            return;
+        }
         renderSideToggle();
     }
 
@@ -147,8 +156,6 @@ public class FloatingPanel {
     }
 
     public void placeBottomLeft(int screenWidth, int screenHeight) {
-        this.screenW = screenWidth;
-        this.screenH = screenHeight;
         if (root == null || lp == null) return;
         root.post(() -> {
             int h = root.getHeight();

@@ -38,11 +38,13 @@ import com.opencheps.vision.BoardDetector;
 import com.opencheps.vision.FenBuilder;
 import com.opencheps.vision.MoveAnalyzer;
 import com.opencheps.vision.PieceClassifier;
+import com.opencheps.vision.PositionTurnTracker;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class ScreenCaptureService extends Service {
 
@@ -68,6 +70,8 @@ public class ScreenCaptureService extends Service {
     private StockfishEngine  engine;
     private boolean engineReady;
     private PieceClassifier  classifier;
+    private final PositionTurnTracker turnTracker = new PositionTurnTracker();
+    private final AtomicLong analysisGeneration = new AtomicLong();
 
     private int captureW, captureH, density;
     private int screenW, screenH;
@@ -80,18 +84,25 @@ public class ScreenCaptureService extends Service {
     private char[][] confirmedGrid;
     private char[][] candidateGrid;
     private int candidateRepeats;
-    private Side observedStm = Side.WHITE;
     private String lastEngineFen = "";
-    private String lastDisplayedArrowFen = "";
     private int lostBoardCount = 0;
-    private BoardDetector.Board lastKnownBoard;
     private List<ArrowOverlayView.Arrow> currentArrows = new ArrayList<>();
+    private List<StockfishEngine.Pv> currentPvs = new ArrayList<>();
 
     @Nullable @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) {
+            Log.e(TAG, "Service restarted without a MediaProjection grant; stopping");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (projection != null) {
+            Log.w(TAG, "Ignoring duplicate start command; capture session is already active");
             return START_NOT_STICKY;
         }
 
@@ -149,40 +160,46 @@ public class ScreenCaptureService extends Service {
                 p.setListener(new FloatingPanel.Listener() {
                     @Override public void onPauseToggle(boolean isPaused) {
                         paused = isPaused;
+                        invalidateVisibleRecommendations();
                         if (isPaused) {
                             OverlayService.clearAll();
                             panelStatus("Paused");
                         } else {
-                            lastEngineFen = "";
-                            lastDisplayedArrowFen = "";
-                            candidateGrid = null;
-                            candidateRepeats = 0;
-                            if (worker != null) worker.post(() -> drainReader());
-                            panelStatus("Resumed");
+                            if (worker != null) worker.post(() -> {
+                                clearRecommendationState();
+                                candidateGrid = null;
+                                candidateRepeats = 0;
+                                drainReader();
+                                panelStatus("Resumed");
+                            });
                         }
                     }
                     @Override public void onStop() { stopSelf(); }
                     @Override public void onRecalibrate() {
-                        classifier.reset();
-                        resetGameState();
+                        invalidateVisibleRecommendations();
                         OverlayService.clearAll();
-                        panelStatus("Recalibrating · show starting position");
-                    }
-                    @Override public void onSideChange(Side newSide) {
-                        userSide = newSide;
-                        Prefs.setUserSide(getApplicationContext(),
-                                newSide == Side.BLACK ? "b" : "w");
-                        if (classifier.isTrained() && classifier.bootstrapSide() != newSide) {
+                        if (worker != null) worker.post(() -> {
                             classifier.reset();
                             resetGameState();
-                            OverlayService.clearAll();
-                            panelStatus("Switched to " + newSide + " · recalibrate");
-                        } else {
-                            lastEngineFen = "";
-                            lastDisplayedArrowFen = "";
-                            observedStm = newSide;
-                            panelStatus("Now playing " + newSide);
-                        }
+                            panelStatus("Recalibrating · show starting position");
+                        });
+                    }
+                    @Override public void onSideChange(Side newSide) {
+                        invalidateVisibleRecommendations();
+                        if (worker != null) worker.post(() -> {
+                            userSide = newSide;
+                            Prefs.setUserSide(getApplicationContext(),
+                                    newSide == Side.BLACK ? "b" : "w");
+                            if (classifier.isTrained() && classifier.bootstrapSide() != newSide) {
+                                classifier.reset();
+                                resetGameState();
+                                OverlayService.clearAll();
+                                panelStatus("Switched to " + newSide + " · recalibrate");
+                            } else {
+                                clearRecommendationState();
+                                panelStatus("Now playing " + newSide);
+                            }
+                        });
                     }
                 });
             }
@@ -194,9 +211,9 @@ public class ScreenCaptureService extends Service {
         candidateGrid = null;
         candidateRepeats = 0;
         lastEngineFen = "";
-        lastDisplayedArrowFen = "";
-        observedStm = Side.WHITE;
+        turnTracker.initialize(null);
         currentArrows.clear();
+        currentPvs.clear();
     }
 
     private final Runnable sampleLoop = new Runnable() {
@@ -235,6 +252,7 @@ public class ScreenCaptureService extends Service {
 
             if (board == null) {
                 lostBoardCount++;
+                if (lostBoardCount == 1) markPositionUnclear();
                 if (lostBoardCount < LOST_BOARD_THRESHOLD) {
                     if (lostBoardCount == 1) panelStatus("Looking for board…");
                     return;
@@ -244,7 +262,6 @@ public class ScreenCaptureService extends Service {
                 return;
             }
             lostBoardCount = 0;
-            lastKnownBoard = board;
             Rect screenBounds = boardBoundsOnScreen(board);
             OverlayService.setBoardBounds(screenBounds);
 
@@ -269,14 +286,14 @@ public class ScreenCaptureService extends Service {
                 }
                 OverlayService.setBoardFrameColor(0x6600C853);
                 confirmedGrid = startingGridFor(userSide);
-                observedStm = Side.WHITE;
+                turnTracker.initialize(Side.WHITE);
                 candidateGrid = null;
                 candidateRepeats = 0;
                 panelStatus("Calibrated · you play " + userSide);
-                if (observedStm == userSide) {
-                    queryEngineAndRender(board, bmp);
+                if (turnTracker.canRecommendFor(userSide)) {
+                    queryEngineAndRender(board);
                 } else {
-                    panelStatus(observedStm + "'s turn — waiting");
+                    panelStatus(turnTracker.sideToMove() + "'s turn — waiting");
                 }
                 return;
             }
@@ -289,21 +306,26 @@ public class ScreenCaptureService extends Service {
             if (gridsEqual(grid, confirmedGrid)) {
                 candidateGrid = null;
                 candidateRepeats = 0;
+                turnTracker.confirmUnchangedPosition();
                 classifier.commitConfirmed(confirmedGrid, bmp, board);
 
-                if (observedStm == userSide && !lastEngineFen.equals(fenOf(confirmedGrid))) {
-                    queryEngineAndRender(board, bmp);
-                } else if (observedStm == userSide) {
+                if (turnTracker.canRecommendFor(userSide)
+                        && !lastEngineFen.equals(fenOf(confirmedGrid))) {
+                    queryEngineAndRender(board);
+                } else if (turnTracker.canRecommendFor(userSide)) {
                     repushCurrentArrows(board);
                     panelStatus("Your move (ready)");
                 } else {
                     OverlayService.clearArrowsOnly();
-                    panelStatus(observedStm + "'s turn — waiting");
+                    panelStatus(turnTracker.sideToMove() == null
+                            ? "Turn unknown — waiting for observed move"
+                            : turnTracker.sideToMove() + "'s turn — waiting");
                 }
                 return;
             }
 
             if (!gridsEqual(grid, candidateGrid)) {
+                markPositionUnclear();
                 candidateGrid = grid;
                 candidateRepeats = 1;
                 panelStatus("Saw change…");
@@ -326,11 +348,11 @@ public class ScreenCaptureService extends Service {
                     if (forced != null) {
                         confirmedGrid = forced;
                         classifier.commitConfirmed(confirmedGrid, bmp, board);
-                        observedStm = userSide;
+                        turnTracker.forceResync();
                         candidateGrid = null;
                         candidateRepeats = 0;
-                        panelStatus("Forced re-sync");
-                        if (observedStm == userSide) queryEngineAndRender(board, bmp);
+                        clearRecommendationState();
+                        panelStatus("Position resynced · turn unknown");
                     } else {
                         panelStatus("Position unclear · " + m.changeCount + " changed");
                     }
@@ -349,19 +371,21 @@ public class ScreenCaptureService extends Service {
 
             confirmedGrid = grid;
             classifier.commitConfirmed(confirmedGrid, bmp, board);
-            observedStm = m.mover == Side.WHITE ? Side.BLACK : Side.WHITE;
+            turnTracker.confirmMoveBy(m.mover);
             candidateGrid = null;
             candidateRepeats = 0;
 
             panelStatus(m.mover + " played " + m.kind);
 
-            if (observedStm == userSide) {
-                queryEngineAndRender(board, bmp);
+            if (turnTracker.canRecommendFor(userSide)) {
+                queryEngineAndRender(board);
             } else {
                 OverlayService.clearArrowsOnly();
                 currentArrows.clear();
-                lastDisplayedArrowFen = "";
-                panelStatus(observedStm + "'s turn — waiting");
+                currentPvs.clear();
+                panelStatus(turnTracker.sideToMove() == null
+                        ? "Turn unknown — waiting for observed move"
+                        : turnTracker.sideToMove() + "'s turn — waiting");
                 panelEval("");
             }
         } catch (Exception e) {
@@ -379,8 +403,8 @@ public class ScreenCaptureService extends Service {
         return v.ok ? grid : null;
     }
 
-    private void queryEngineAndRender(BoardDetector.Board board, Bitmap currentBitmap) {
-        if (confirmedGrid == null) return;
+    private void queryEngineAndRender(BoardDetector.Board board) {
+        if (confirmedGrid == null || !turnTracker.canRecommendFor(userSide)) return;
         FenBuilder.Validation v = FenBuilder.validate(
                 classifier.bootstrapSide() == Side.BLACK
                         ? FenBuilder.flip(confirmedGrid) : confirmedGrid);
@@ -394,7 +418,7 @@ public class ScreenCaptureService extends Service {
             repushCurrentArrows(board);
             return;
         }
-        lastEngineFen = fen;
+        long requestGeneration = analysisGeneration.get();
 
         int think = Prefs.thinkMs(getApplicationContext());
         int multiPv = Math.max(1, Math.min(3, Prefs.multiPv(getApplicationContext())));
@@ -404,8 +428,12 @@ public class ScreenCaptureService extends Service {
             List<StockfishEngine.Pv> pvs = engine.topMoves(fen, think, multiPv);
             long dt = System.currentTimeMillis() - t0;
             if (pvs.isEmpty()) { panelStatus("No legal move"); return; }
+            if (requestGeneration != analysisGeneration.get()
+                    || !turnTracker.canRecommendFor(userSide)
+                    || !fen.equals(fenOf(confirmedGrid))) return;
+            lastEngineFen = fen;
             currentArrows = buildArrows(pvs, board);
-            lastDisplayedArrowFen = fen;
+            currentPvs = new ArrayList<>(pvs);
             OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
             StockfishEngine.Pv best = pvs.get(0);
             String evalStr = best.mate
@@ -415,8 +443,41 @@ public class ScreenCaptureService extends Service {
             panelStatus("Your move (" + dt + " ms)");
         } catch (Exception e) {
             Log.w(TAG, "engine query failed", e);
-            panelStatus("Engine query failed");
+            lastEngineFen = "";
+            engineReady = false;
+            panelStatus("Engine query failed · restarting");
+            if (worker != null) worker.postDelayed(() -> {
+                if (engineReady || engine == null) return;
+                try {
+                    engine.start(getApplicationContext());
+                    engineReady = true;
+                    panelStatus("Engine ready");
+                } catch (Exception restartError) {
+                    Log.e(TAG, "engine restart failed", restartError);
+                    panelStatus("Engine unavailable");
+                }
+            }, 1000);
         }
+    }
+
+    private void invalidateVisibleRecommendations() {
+        analysisGeneration.incrementAndGet();
+        OverlayService.clearArrowsOnly();
+        panelEval("");
+    }
+
+    private void clearRecommendationState() {
+        currentArrows.clear();
+        currentPvs.clear();
+        lastEngineFen = "";
+        OverlayService.clearArrowsOnly();
+        panelEval("");
+    }
+
+    private void markPositionUnclear() {
+        turnTracker.markUnclear();
+        invalidateVisibleRecommendations();
+        clearRecommendationState();
     }
 
     private void repushCurrentArrows(BoardDetector.Board board) {
@@ -426,6 +487,8 @@ public class ScreenCaptureService extends Service {
     }
 
     private List<ArrowOverlayView.Arrow> rebuildArrowsForNewBounds(BoardDetector.Board board) {
+        if (currentPvs == null || currentPvs.isEmpty()) return new ArrayList<>();
+        currentArrows = buildArrows(currentPvs, board);
         return currentArrows;
     }
 

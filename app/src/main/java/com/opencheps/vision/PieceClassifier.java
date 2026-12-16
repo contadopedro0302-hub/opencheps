@@ -24,8 +24,6 @@ public class PieceClassifier {
     private SquareSampler.Sample[] previousFrame;
     private char[] previousLabels;
     private char[] labels;
-    private float emptyEdgeMax;
-    private float occupiedEdgeMin;
     private float pieceColorThreshold;
     private float frameChangeThreshold;
     private float whitePieceLumAvg;
@@ -42,21 +40,17 @@ public class PieceClassifier {
         if (samples == null) return false;
 
         float maxEmptyEdge = 0;
-        int emptyCount = 0;
         for (int r = 2; r <= 5; r++) for (int f = 0; f < 8; f++) {
             float e = samples[r * 8 + f].edgeEnergy;
             if (e > maxEmptyEdge) maxEmptyEdge = e;
-            emptyCount++;
         }
 
         float minOccupiedEdge = Float.MAX_VALUE;
-        int occCount = 0;
         for (int r = 0; r < 8; r++) {
             if (r >= 2 && r <= 5) continue;
             for (int f = 0; f < 8; f++) {
                 float e = samples[r * 8 + f].edgeEnergy;
                 if (e < minOccupiedEdge) minOccupiedEdge = e;
-                occCount++;
             }
         }
 
@@ -66,8 +60,6 @@ public class PieceClassifier {
             return false;
         }
 
-        emptyEdgeMax = maxEmptyEdge;
-        occupiedEdgeMin = minOccupiedEdge;
         pieceColorThreshold = (maxEmptyEdge + minOccupiedEdge) * 0.5f;
 
         float topLumSum = 0, botLumSum = 0;

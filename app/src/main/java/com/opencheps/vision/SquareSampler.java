@@ -22,11 +22,10 @@ public class SquareSampler {
 
     public static Sample sample(Bitmap bmp, int cx, int cy, int rad) {
         int W = bmp.getWidth(), H = bmp.getHeight();
-        int size = rad * 2;
         int x0 = Math.max(0, cx - rad);
         int y0 = Math.max(0, cy - rad);
-        int x1 = Math.min(W, x0 + size);
-        int y1 = Math.min(H, y0 + size);
+        int x1 = Math.min(W, cx + rad);
+        int y1 = Math.min(H, cy + rad);
         int w = x1 - x0, h = y1 - y0;
         if (w <= 0 || h <= 0) {
             return new Sample(new float[N * N], 0.5f, 0.5f, 0.5f, 0.5f, 0f);
