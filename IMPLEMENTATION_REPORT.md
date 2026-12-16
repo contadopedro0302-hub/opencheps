@@ -1,0 +1,125 @@
+# OpenCheps Implementation Report
+
+## Delivered
+
+The implementation preserves the existing Android service, MediaProjection, overlay,
+board detector, classifier, FEN builder, and Stockfish architecture. The repository
+now includes fixes for stale recommendations, uncertain resynchronization, and
+blocked UCI reads.
+
+## Bugs found and fixed
+
+1. **Stale arrow after unclear position**
+   - Unclear board frames now invalidate the engine position state.
+   - Visible arrows and evaluation text are cleared immediately.
+   - Stale `currentArrows` and cached engine FEN state are cleared.
+
+2. **Turn assumed after forced resynchronization**
+   - Forced resync now sets the side-to-move to unknown.
+   - `PositionTurnTracker` prevents recommendations until an observed move
+     establishes the next turn.
+
+3. **Blocking Stockfish reads**
+   - Added an asynchronous stdout queue with bounded `readLine` waits.
+   - Analysis operations stop a stalled process and destroy it when needed.
+   - Stale analysis results are rejected using a generation counter.
+   - Startup and restart failures clear engine state and attempt a controlled restart.
+
+4. **Overlay and service edge cases**
+   - Duplicate service starts are ignored after MediaProjection is active.
+   - Restart intents without a valid capture grant stop instead of crashing or
+     starting an uninitialized projection.
+   - Overlay attachment failures are logged and do not leave invalid view state.
+
+## Files changed
+
+- `app/src/main/java/com/opencheps/capture/ScreenCaptureService.java`
+- `app/src/main/java/com/opencheps/engine/StockfishEngine.java`
+- `app/src/main/java/com/opencheps/engine/UciOutputReader.java`
+- `app/src/main/java/com/opencheps/overlay/FloatingPanel.java`
+- `app/src/main/java/com/opencheps/vision/FenBuilder.java`
+- `app/src/main/java/com/opencheps/vision/PieceClassifier.java`
+- `app/src/main/java/com/opencheps/vision/PositionTurnTracker.java`
+- `app/src/main/java/com/opencheps/vision/SquareSampler.java`
+- `app/src/main/AndroidManifest.xml`
+- `app/build.gradle`
+- `.github/workflows/android.yml`
+- `gradlew` and `gradle/wrapper/*`
+- `README.md`
+
+## Automated tests
+
+JUnit 4 tests cover:
+
+- verified starting turn
+- unclear and recovered position states
+- forced resync without assumed turn
+- observed mover and next side-to-move
+- starting-position FEN generation
+- missing/adjacent kings and pawn back-rank invalidity
+- malformed ranks and unknown pieces
+- quiet and ambiguous move classification
+- UCI reader success, timeout, end-of-stream, and communication failure
+
+Local JVM result: 13 tests passed.
+
+The final GitHub Actions run passed unit tests, Stockfish digest verification,
+two debug APK builds, APK inventory checks, and artifact uploads:
+
+- https://github.com/contadopedro0302-hub/opencheps/actions/runs/49824083106
+
+## APK files
+
+Artifacts from the final successful run:
+
+- arm64-v8a:
+  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49824083106/artifacts/17011208843
+- armeabi-v7a:
+  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49824083106/artifacts/17011373748
+
+The downloaded APK sizes are approximately 82 MB each. Both package an executable
+ELF Stockfish binary for their target ABI. The embedded engines match the
+repository-expected SHA-256 values.
+
+No release APK is produced because no release signing keystore or signing secrets
+are configured. Creating a keystore is intentionally avoided: it would introduce
+credentials into source control or require an authorization/configuration boundary
+not provided to this task.
+
+## Pull request
+
+No merge was performed:
+
+- https://github.com/contadopedro0302-hub/opencheps/pull/1
+
+## Successfully validated
+
+- Android Gradle build
+- JVM unit logic
+- GitHub Actions setup
+- Stockfish download/digest verification
+- APK creation for arm64-v8a and armeabi-v7a
+- Stockfish binary architecture and SHA-256 inside both APKs
+- Stale overlay state and unknown-turn logic with automated unit tests
+
+## Not validated on physical hardware
+
+- MediaProjection authorization and live capture
+- Real floating overlay permissions and lifecycle
+- Board detection across device resolutions and themes
+- Piece recognition accuracy
+- Turn detection from real move sequences
+- Native Stockfish startup and UCI exchange on Android
+- Installation and runtime behavior on physical ARM devices
+
+## Required image evidence
+
+Before production recognition can be considered validated, the repository needs
+labeled screenshots containing:
+
+- starting position in both orientations
+- multiple board themes and screen resolutions
+- several known mid-game positions with ground-truth FEN
+- capture, promotion, castling, and en-passant frames
+- chess animations, occlusion, and partial frames
+- no-board and random-screen negative samples
