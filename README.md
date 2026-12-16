@@ -28,6 +28,8 @@ Captured frames are processed in memory; the app does not save screenshot files.
 
 The JVM test suite covers turn synchronization, ambiguous moves, FEN validation, and bounded UCI output reads. It does **not** contain reference screenshots or exercise Android `MediaProjection`, overlay permissions, native execution, or on-device image recognition. The prior README contained synthetic-image measurements, but those images and their test harness are not present in this checkout, so those numbers are not reproducible evidence for this version.
 
+To add repeatable vision validation, check in labeled screenshots for: starting positions in both board orientations and multiple light/dark themes; known mid-game positions with a ground-truth FEN and board rectangle; capture/promotion/castling/en-passant transitions; and negative cases with no board, a partially occluded board, or an animation in progress. Tests should verify the detected rectangle and all 64 square labels, and must reject uncertain frames rather than produce a FEN.
+
 | Area | Implemented | Automated validation | Physical-device validation |
 |---|---|---|---|
 | Board detection and piece classification | Yes, heuristic | No image fixtures in repository | Not performed |
