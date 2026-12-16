@@ -25,15 +25,16 @@ brightness and theme.
 - Piece sampling now reads the captured frame pixels in one bulk operation and uses
   contrast-normalized grayscale shape features. This improves efficiency and
   brightness tolerance, but does not replace a trained recognition model.
-- The latest GitHub Actions run for commit `9e8bbe6` passed all 18 unit tests, verified
-  both Stockfish binaries, built both debug APKs, and uploaded them:
-  [CI run](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371).
-- APKs: [arm64-v8a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021612861)
-  and [armeabi-v7a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021642765).
+- The Android CI run for app commit `d01ac1e` passed all 18 unit tests, verified both
+  Stockfish binaries, built both debug APKs, and uploaded them. Subsequent changes
+  were documentation-only:
+  [CI run](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352).
+- APKs: [arm64-v8a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17022244831)
+  and [armeabi-v7a](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17021938393).
   Both artifacts were downloaded and their APK ZIP containers validated locally.
 - Pull request remains open for review and was not merged:
   [#1](https://github.com/contadopedro0302-hub/opencheps/pull/1).
-- Work session: 2026-12-16, approximately 16:18–16:29 UTC (about 11 minutes).
+- Work session: 2026-12-16, approximately 16:18–16:33 UTC (about 15 minutes).
 
 ## Bugs found and fixed
 
@@ -107,19 +108,19 @@ The original stabilization suite had 13 tests. The refreshed branch now passes a
 Gradle invocation could not resolve the Android Gradle Plugin from the configured
 Maven repositories, so the complete Android build validation was performed in CI.
 
-The initial stabilization CI run passed the same checks. The latest visual-refresh
-run and its artifacts are linked in the section above:
+The initial stabilization CI run passed the same checks. The latest complete Android
+run for the app code and its artifacts are linked in the section above:
 
-- https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371
+- https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352
 
 ## APK files
 
 Artifacts from the final successful run:
 
 - arm64-v8a:
-  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021612861
+  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17022244831
 - armeabi-v7a:
-  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021642765
+  https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17021938393
 
 The downloaded APK sizes are approximately 82 MB each. Both package an executable
 ELF Stockfish binary for their target ABI. The embedded engines match the

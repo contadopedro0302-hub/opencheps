@@ -144,8 +144,8 @@ CI uploads separate arm64-v8a and armeabi-v7a debug APK artifacts only after uni
 
 Artifacts for the current visual-refresh commit:
 
-- [arm64-v8a debug APK](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021612861)
-- [armeabi-v7a debug APK](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49845956371/artifacts/17021642765)
+- [arm64-v8a debug APK](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17022244831)
+- [armeabi-v7a debug APK](https://github.com/contadopedro0302-hub/opencheps/actions/runs/49846590352/artifacts/17021938393)
 
 ---
 
